@@ -13,8 +13,16 @@ st.link_button("新しい取扱店マップを開く", NEW_URL, type="primary", 
 # 自動で移動させる（ブラウザによっては止められるので、上のボタンが保険）
 components.html(
     f"""<script>
-    try {{ window.top.location.href = "{NEW_URL}"; }}
-    catch (e) {{ window.parent.location.href = "{NEW_URL}"; }}
+    const url = "{NEW_URL}";
+    try {{
+        // 外側のページ（同じドメイン）にスクリプトを入れて、そこから移動させる
+        const d = window.top.document;
+        const s = d.createElement("script");
+        s.textContent = "window.location.replace(" + JSON.stringify(url) + ");";
+        d.body.appendChild(s);
+    }} catch (e) {{
+        try {{ window.top.location.href = url; }} catch (e2) {{}}
+    }}
     </script>""",
     height=0,
 )
