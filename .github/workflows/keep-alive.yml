@@ -1,30 +1,47 @@
 name: Keep Streamlit Alive
 
+# 旧立春MAP（https://risshun-mapkensaku.streamlit.app/）を寝かせないため、
+# 本物のブラウザで開く（curl だけでは Streamlit は「訪問」と数えない）。
+# 寝ていたら「Yes, get this app back up!」を押して起こす。
+# 2027-02-15 にリポジトリを非公開にするとき、このファイルは削除する予定。
+
 on:
   schedule:
-    # 20分間隔で実行（毎時0分、20分、40分）
-    - cron: '0,20,40 * * * *'
+    # 4時間ごと（日本時間 1:17, 5:17, 9:17, 13:17, 17:17, 21:17）
+    - cron: '17 */4 * * *'
   workflow_dispatch:  # 手動実行も可能
 
 jobs:
-  ping:
+  wake:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Ping Streamlit App
+      - name: Install Playwright
         run: |
-          echo "========================================"
-          echo "🕒 実行時刻: $(date '+%Y-%m-%d %H:%M:%S')"
-          echo "🌐 アクセス先: https://risshun-mapkensaku.streamlit.app/"
-          echo "========================================"
-          
-          # 軽量なping（最小限のリクエスト）
-          curl -s \
-            -o /dev/null \
-            -w "HTTPステータス: %{http_code}\n処理時間: %{time_total}秒\n" \
-            -H "User-Agent: GitHub-Actions-Ping/1.0" \
-            -H "X-Ping-Source: github-actions" \
-            --max-time 10 \
-            "https://risshun-mapkensaku.streamlit.app/?source=github_actions"
-          
-          echo "✅ Ping送信完了"
-          echo "========================================"
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+
+      - name: Open the app like a visitor
+        run: |
+          python - <<'EOF'
+          import sys, time
+          from playwright.sync_api import sync_playwright
+          URL = "https://risshun-mapkensaku.streamlit.app/"
+          with sync_playwright() as p:
+              b = p.chromium.launch()
+              pg = b.new_page()
+              pg.goto(URL, wait_until="domcontentloaded", timeout=60000)
+              woke = False
+              for _ in range(60):
+                  time.sleep(3)
+                  if "meimonshu.jp" in pg.url:
+                      print("OK: 新しいMAPへ転送されました ->", pg.url, "（寝ていたので起こした）" if woke else "")
+                      sys.exit(0)
+                  btn = pg.get_by_role("button", name="Yes, get this app back up!")
+                  if btn.count():
+                      btn.first.click()
+                      woke = True
+                      print("寝ていたので起こしました")
+              print("NG: 転送を確認できませんでした。最後のURL:", pg.url)
+              sys.exit(1)
+          EOF
