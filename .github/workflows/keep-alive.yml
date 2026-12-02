@@ -41,11 +41,14 @@ jobs:
                   if "meimonshu.jp" in pg.url:
                       print("OK: 新しいMAPへ転送されました ->", pg.url, "（寝ていたので起こした）" if woke else "")
                       sys.exit(0)
-                  btn = pg.get_by_role("button", name="Yes, get this app back up!")
-                  if btn.count():
-                      btn.first.click()
-                      woke = True
-                      print("寝ていたので起こしました")
+                  try:
+                      btn = pg.get_by_role("button", name="Yes, get this app back up!")
+                      if btn.count():
+                          btn.first.click()
+                          woke = True
+                          print("寝ていたので起こしました")
+                  except Exception:
+                      pass  # 転送でページが切り替わった瞬間など。次の回で URL を見る
               print("NG: 転送を確認できませんでした。最後のURL:", pg.url)
               sys.exit(1)
           EOF
